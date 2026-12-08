@@ -56,7 +56,8 @@
 			display: none; position: absolute; z-index: 2; left: max(10px, env(safe-area-inset-left));
 			bottom: max(10px, env(safe-area-inset-bottom)); width: clamp(86px, 27dvh, 133px); aspect-ratio: 1;
 			border-radius: 50%; background: #171016c9; border: 1px solid #c39870a8;
-			touch-action: none; user-select: none; color: #edcaa0; pointer-events: auto;
+			touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+			color: #edcaa0; pointer-events: auto;
 		}
 		.direction-pad span { position: absolute; pointer-events: none; font-size: 14px; }
 		.direction-pad .up { top: 6%; left: 50%; translate: -50% 0; }
@@ -243,14 +244,27 @@
 			}
 
 			function releasePad() {
+				const captured = pointerId;
 				pointerId = null;
+				if (captured !== null && pad.hasPointerCapture(captured)) pad.releasePointerCapture(captured);
 				setDirections(new Set());
 				get("thumb").style.transform = "";
 			}
 
+			// Safari can start a long-press callout even when pointerdown is canceled.
+			for (const type of ["touchstart", "touchmove"]) {
+				pad.addEventListener(type, event => {
+					if (event.cancelable) event.preventDefault();
+				}, { passive: false });
+			}
+			pad.addEventListener("contextmenu", event => event.preventDefault());
+			document.addEventListener("selectstart", event => {
+				if (pointerId !== null || pad.contains(event.target)) event.preventDefault();
+			});
+
 			pad.addEventListener("pointerdown", event => {
-				if (pointerId !== null) return;
 				event.preventDefault();
+				if (pointerId !== null) return;
 				pointerId = event.pointerId;
 				pad.setPointerCapture(pointerId);
 				steer(event);
